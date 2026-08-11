@@ -1,0 +1,572 @@
+<!doctype html>
+<!--
+  DISCOVERY SCREEN — Foodbridge Module Procurement — "Screen 07: Raw Material Report Drawer"
+  Standalone-openable: open this file directly to review the screen in isolation.
+  Standalone only (addendum-012): Screen 02's "Raw Material Calculator" launch button was
+  removed to match the human-provided reference screenshot, which doesn't have it. This
+  screen still exists on its own — open it directly.
+
+  Pixel-by-pixel replica (Phase 6 of 7 — see addendum-007) of:
+    storefront-frontend/src/components/drawer/RawMaterialReportDrawer.jsx (937 lines)
+  wrapped in the shared MainDrawer.jsx chrome. `RawMaterialReportView` (the report table
+  itself) wasn't read in depth in the source pass — approximated here from the pattern
+  established by PurchaseForecastTable (Phase 2). Requirement math uses a synthetic
+  bill-of-materials added to seed data (../seed-data/seed.json#billOfMaterials).
+
+  Outgoing transitions:
+    - Close (X) button / backdrop click → screen-02.html
+
+  Rules: HTML/CSS/vanilla JS only. No frameworks, no build step, no real API calls.
+  Use ../seed-data/seed.json for data. Disposable — informs the SSOTs, not imported by development/.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Foodbridge Module Procurement — Screen 07: Raw Material Report Drawer</title>
+<style>
+  :root {
+    color-scheme: light;
+    --green-50: #f0fdf4;
+    --green-100: #dcfce7;
+    --green-200: #bbf7d0;
+    --green-400: #4ade80;
+    --green-500: #22c55e;
+    --green-600: #16a34a;
+    --green-700: #15803d;
+    --purple-100: #f3e8ff;
+    --purple-700: #7e22ce;
+    --red-50: #fef2f2;
+    --gray-800: #1f2937;
+    --emerald-50: #ecfdf5; --emerald-100: #d1fae5; --emerald-500: #10b981; --emerald-600: #059669; --emerald-700: #047857;
+    --blue-100: #dbeafe; --blue-700: #1d4ed8;
+    --gray-50: #f9fafb; --gray-100: #f3f4f6; --gray-200: #e5e7eb; --gray-300: #d1d5db; --gray-400: #9ca3af;
+    --gray-500: #6b7280; --gray-600: #4b5563; --gray-700: #374151; --gray-900: #111827;
+    --rose-600: #e11d48; --red-100: #fee2e2; --red-500: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; color: var(--gray-900); font-size: 13.5px; background: var(--gray-200); }
+  button, input, select { font: inherit; color: inherit; }
+
+  /* ============ App shell — sidebar + header (see addendum-009) ============ */
+  .app-shell { display: flex; min-height: 100vh; }
+  .app-sidebar {
+    width: 256px; flex-shrink: 0; background: #fff; border-right: 1px solid var(--gray-200);
+    box-shadow: 0 1px 2px rgba(0,0,0,.04); position: fixed; top: 0; left: 0; bottom: 0; z-index: 5;
+    overflow-y: auto; scrollbar-width: none; transition: transform .25s ease;
+  }
+  .app-sidebar::-webkit-scrollbar { display: none; }
+
+  .sidebar-inner { padding: 0 12px 16px; display: flex; flex-direction: column; height: 100%; }
+  .brand-row { height: 56px; display: flex; align-items: center; border-bottom: 1px solid var(--gray-200); margin-bottom: 12px; flex-shrink: 0; }
+  .brand-link { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 6px; text-decoration: none; color: inherit; width: 100%; }
+  .brand-bag { width: 28px; height: 28px; flex-shrink: 0; color: var(--emerald-500); }
+  .brand-name { font-size: 13.5px; font-weight: 700; color: var(--gray-800); }
+
+  .nav-scroll { flex: 1; overflow-y: auto; scrollbar-width: none; }
+  .nav-scroll::-webkit-scrollbar { display: none; }
+  .nav-list { list-style: none; margin: 8px 0 0; padding: 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
+
+  .nav-leaf-link, .nav-group-btn {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px;
+    border: none; background: none; font-size: 13.5px; color: var(--gray-600); cursor: pointer; text-align: left; text-decoration: none;
+  }
+  .nav-leaf-link:hover, .nav-group-btn:hover { background: var(--gray-100); }
+  .nav-leaf-link.active, .nav-group-btn.active { background: var(--green-50); color: var(--green-700); }
+  .nav-icon { width: 20px; height: 20px; flex-shrink: 0; }
+  .nav-group-btn { justify-content: space-between; }
+  .nav-group-btn .ngb-left { display: flex; align-items: center; }
+  .nav-group-btn .ngb-label { margin-left: 16px; }
+  .nav-group-chevron { width: 16px; height: 16px; flex-shrink: 0; color: var(--gray-400); }
+
+  .nav-sub { list-style: none; margin: 4px 0 0 32px; padding: 0; display: none; flex-direction: column; gap: 4px; }
+  .nav-sub.open { display: flex; }
+  .nav-sub-link { display: flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; color: var(--gray-600); text-decoration: none; }
+  .nav-sub-link:hover { background: var(--gray-100); }
+  .nav-sub-link.active { background: var(--green-100); color: var(--green-700); font-weight: 600; }
+  .nav-sub-link svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+  .nav-bottom { flex-shrink: 0; padding-top: 12px; border-top: 1px solid var(--gray-200); display: flex; flex-direction: column; gap: 8px; }
+  .nav-bottom .qr-icon { color: var(--green-600); }
+
+  .main-col { flex: 1; min-width: 0; margin-left: 256px; }
+
+  .app-header { position: sticky; top: 0; z-index: 6; height: 56px; background: #fff; border-bottom: 1px solid var(--gray-200); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .app-header-row { height: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
+  @media (min-width: 640px) { .app-header-row { padding: 0 24px; } }
+  .header-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .hamburger-btn { border: none; background: none; padding: 8px; border-radius: 8px; cursor: pointer; color: var(--gray-600); display: flex; }
+  .hamburger-btn:hover { background: var(--gray-100); }
+  .page-title { font-size: 15px; font-weight: 600; color: var(--gray-700); letter-spacing: -0.01em; margin: 0; }
+
+  .header-right { position: relative; }
+  .profile-trigger { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+  .profile-trigger:hover { background: var(--gray-50); }
+  .avatar-wrap { position: relative; }
+  .avatar-circle { width: 40px; height: 40px; border-radius: 999px; background: linear-gradient(135deg, var(--green-500), var(--emerald-600));
+    color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.15); box-sizing: border-box;
+    border: 2px solid var(--green-200); }
+  .status-dot { position: absolute; bottom: -1px; right: -1px; width: 12px; height: 12px; border-radius: 999px; background: var(--green-400); border: 2px solid #fff; }
+  .profile-text { display: flex; flex-direction: column; }
+  .profile-text .pname { font-size: 13px; font-weight: 700; color: var(--gray-800); }
+  .profile-text .prole { font-size: 11px; font-weight: 600; color: var(--green-600); }
+  .profile-chevron { width: 15px; height: 15px; color: var(--gray-400); transition: transform .15s; }
+  .profile-trigger.open .profile-chevron { transform: rotate(180deg); }
+
+  .profile-dropdown { display: none; position: absolute; right: 0; top: calc(100% + 8px); width: 224px; background: #fff; border: 1px solid var(--gray-200);
+    border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.15); overflow: hidden; z-index: 7; }
+  .profile-dropdown.open { display: block; }
+  .pd-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; font-size: 12.5px; font-weight: 600; color: var(--gray-700);
+    cursor: pointer; border: none; background: none; width: 100%; text-align: left; text-decoration: none; box-sizing: border-box; }
+  .pd-row:hover { background: var(--green-50); color: var(--green-700); }
+  .pd-row.danger { color: var(--red-600, #dc2626); }
+  .pd-row.danger:hover { background: var(--red-50); }
+  .pd-divider { border-top: 1px solid var(--gray-200); }
+  .preview-badge { font-size: 9.5px; font-weight: 700; background: var(--purple-100); color: var(--purple-700); padding: 1px 7px; border-radius: 999px; }
+
+  .page-behind { max-width: 1280px; margin: 0 auto; padding: 24px; }
+  .page-behind .ph-toolbar { height: 56px; background: #fff; border: 1px solid var(--gray-200); border-radius: 12px; margin-bottom: 20px; }
+  .page-behind .ph-row { height: 64px; background: #fff; border: 1px solid var(--gray-200); border-radius: 10px; margin-bottom: 10px; }
+
+  .backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 10; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 100%; background: #fff; z-index: 11; display: flex; flex-direction: column; box-shadow: -8px 0 30px rgba(0,0,0,.15); }
+  @media (min-width: 576px) { .drawer { width: 82%; max-width: 900px; } }
+
+  .close-btn { position: absolute; top: 1rem; right: 1rem; z-index: 20; width: 40px; height: 40px; border-radius: 999px; background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15); border: none; color: var(--red-500); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .close-btn:hover { background: var(--red-100); }
+
+  .rm-header { flex-shrink: 0; padding: 20px 24px 0; display: flex; align-items: center; gap: 12px; }
+  .rm-header .icon { width: 40px; height: 40px; border-radius: 10px; background: var(--blue-100); color: var(--blue-700); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .rm-header h2 { margin: 0; font-size: 16px; }
+
+  .tabs { flex-shrink: 0; display: flex; gap: 4px; padding: 16px 24px 0; border-bottom: 1px solid var(--gray-200); }
+  .tab-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 4px; margin-right: 22px; border: none; background: none;
+    border-bottom: 2px solid transparent; font-size: 13px; font-weight: 700; color: var(--gray-500); cursor: pointer; }
+  .tab-btn.active { color: var(--emerald-700); border-bottom-color: var(--emerald-500); }
+  .tab-count { background: var(--emerald-100); color: var(--emerald-700); font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+
+  .rm-body { flex: 1; overflow-y: auto; padding: 18px 24px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .search-row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .search-box { position: relative; flex: 1; min-width: 200px; }
+  .search-box svg.si { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--gray-400); }
+  .search-box input { width: 100%; height: 40px; padding: 0 34px; border: 1px solid var(--gray-300); border-radius: 8px; font-size: 13px; }
+  .search-box .clear-x { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--gray-400); cursor: pointer; display: none; }
+  .search-box .clear-x.show { display: block; }
+
+  .cat-filter-wrap { position: relative; }
+  .cat-filter-btn { height: 40px; padding: 0 12px; border: 1px solid var(--gray-300); border-radius: 8px; background: #fff; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .cat-filter-menu { display: none; position: absolute; top: calc(100% + 4px); left: 0; background: #fff; border: 1px solid var(--gray-200); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); min-width: 180px; z-index: 5; padding: 6px; }
+  .cat-filter-menu.open { display: block; }
+  .cat-filter-menu label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .cat-filter-menu label:hover { background: var(--gray-50); }
+
+  .select-list { border: 1px solid var(--gray-200); border-radius: 10px; overflow: hidden; }
+  .select-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--gray-100); }
+  .select-row:last-child { border-bottom: none; }
+  .select-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--emerald-600); flex-shrink: 0; }
+  .select-row .name { font-weight: 600; flex: 1; }
+  .select-row .meta { font-size: 11px; color: var(--gray-500); }
+  .select-row .qty-input { width: 60px; height: 30px; border: 1px solid var(--gray-300); border-radius: 6px; text-align: center; }
+
+  .generate-row { display: flex; justify-content: flex-end; margin-top: 16px; }
+  .btn-generate { border: none; background: var(--emerald-600); color: #fff; font-weight: 700; font-size: 13.5px; padding: 11px 20px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .btn-generate:hover { background: var(--emerald-700); }
+  .btn-generate:disabled { background: var(--gray-300); cursor: not-allowed; }
+
+  .loading-overlay { display: none; position: absolute; inset: 0; background: rgba(255,255,255,.85); z-index: 25; align-items: center; justify-content: center; flex-direction: column; gap: 12px; }
+  .loading-overlay.show { display: flex; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--emerald-100); border-top-color: var(--emerald-600); border-radius: 999px; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .report-view { display: none; }
+  .report-view.show { display: block; }
+  .report-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .btn-back { border: 1px solid var(--gray-300); background: #fff; border-radius: 8px; padding: 8px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  table.report-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .report-table thead tr { background: var(--gray-50); }
+  .report-table th { text-align: left; padding: 9px 12px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--gray-500); letter-spacing: .03em; border-bottom: 2px solid var(--gray-200); }
+  .report-table td { padding: 10px 12px; border-top: 1px solid var(--gray-100); }
+  .shortfall.zero { color: var(--gray-400); }
+  .shortfall.nonzero { color: var(--rose-600); font-weight: 700; }
+  .report-empty { text-align: center; padding: 40px 20px; color: var(--gray-500); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="app-sidebar" id="appSidebar">
+    <div class="sidebar-inner">
+      <div class="brand-row">
+        <a class="brand-link" href="#">
+          <svg class="brand-bag" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 7V6a6 6 0 0 1 12 0v1h2a1 1 0 0 1 1 1l-1.2 12a2 2 0 0 1-2 1.8H6.2a2 2 0 0 1-2-1.8L3 8a1 1 0 0 1 1-1h2Zm2 0h8V6a4 4 0 0 0-8 0v1Z"/></svg>
+          <span class="brand-name">QA store</span>
+        </a>
+      </div>
+      <div class="nav-scroll">
+        <ul class="nav-list">
+          <li>
+            <button type="button" class="nav-group-btn" data-group="production">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg><span class="ngb-label">Production</span></span>
+              <svg class="nav-group-chevron" data-chevron="production" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-production">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Batch Management</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Semifinished Products</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Configure Recipe</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn" data-group="inventory">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span class="ngb-label">Inventory</span></span>
+              <svg class="nav-group-chevron" data-chevron="inventory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-inventory">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Finished Goods Inventory</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Raw Material Inventory</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn" data-group="audit">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span class="ngb-label">Stock Audit Settlement</span></span>
+              <svg class="nav-group-chevron" data-chevron="audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-audit">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Stock Audits</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Settlement Approvals</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn active" data-group="procurement">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span class="ngb-label">Procurement</span></span>
+              <svg class="nav-group-chevron" data-chevron="procurement" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-procurement">
+              <li><a class="nav-sub-link" href="screen-09.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Supplier Management</a></li>
+              <li><a class="nav-sub-link active" href="screen-02.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Purchase Orders</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn" data-group="finance">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg><span class="ngb-label">Finance</span></span>
+              <svg class="nav-group-chevron" data-chevron="finance" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-finance">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Customer Receivables</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Supplier Payables</a></li>
+            </ul>
+          </li>
+          <li><a class="nav-leaf-link" href="#"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Workforce Management</a></li>
+        </ul>
+      </div>
+      <div class="nav-bottom">
+        <a class="nav-leaf-link" href="#"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8c0 4.5-6 9-6 9s-6-4.5-6-9a6 6 0 0 1 12 0"/><circle cx="12" cy="8" r="2"/></svg>Route Delivery</a>
+        <button type="button" class="nav-leaf-link" id="btnStoreQr"><svg class="nav-icon qr-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h1v1h-1z"/><path d="M14 21h1v1h-1z"/><path d="M21 14v1"/><path d="M21 21h1"/></svg>Store QR Code</button>
+      </div>
+    </div>
+  </aside>
+  <div class="main-col">
+    <header class="app-header">
+      <div class="app-header-row">
+        <div class="header-left">
+          <button type="button" class="hamburger-btn" id="hamburgerBtn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h1 class="page-title">Purchase Orders</h1>
+        </div>
+        <div class="header-right">
+          <div class="profile-trigger" id="profileTrigger">
+            <div class="avatar-wrap">
+              <div class="avatar-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+              <span class="status-dot"></span>
+            </div>
+            <div class="profile-text"><span class="pname">Mahesh</span><span class="prole">Admin</span></div>
+            <svg class="profile-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <div class="profile-dropdown" id="profileDropdown">
+            <button type="button" class="pd-row">My Network <span class="preview-badge">Preview</span></button>
+            <button type="button" class="pd-row">Edit Profile</button>
+            <div class="pd-divider"></div>
+            <button type="button" class="pd-row danger">Log Out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="page-behind">
+      <div class="ph-toolbar"></div>
+      <div class="ph-row"></div>
+      <div class="ph-row"></div>
+      <div class="ph-row"></div>
+    </main>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="drawer" style="position:relative">
+  <button class="close-btn" id="closeBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+
+  <div class="rm-header">
+    <div class="icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/></svg></div>
+    <h2 id="rmTitle">Raw Material Requirement Calculator</h2>
+  </div>
+
+  <div class="tabs">
+    <button type="button" class="tab-btn active" data-tab="byProducts">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>
+      By Products <span class="tab-count" id="countProducts">0</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="byOrders">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+      By Orders <span class="tab-count" id="countOrders">0</span>
+    </button>
+  </div>
+
+  <div class="rm-body">
+    <div class="panel active" id="panelByProducts">
+      <div class="select-list" id="productSelectList"></div>
+      <div class="generate-row"><button class="btn-generate" id="btnGenerateProducts">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/></svg>
+        Generate Report</button></div>
+    </div>
+
+    <div class="panel" id="panelByOrders">
+      <div class="search-row">
+        <div class="search-box">
+          <svg class="si" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="orderSearch" placeholder="Search orders by PO number or supplier">
+          <svg class="clear-x" id="orderSearchClear" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </div>
+        <div class="cat-filter-wrap">
+          <button type="button" class="cat-filter-btn" id="catFilterBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            Catalogue <span id="catFilterCount"></span>
+          </button>
+          <div class="cat-filter-menu" id="catFilterMenu"></div>
+        </div>
+      </div>
+      <div class="select-list" id="orderSelectList"></div>
+      <div class="generate-row"><button class="btn-generate" id="btnGenerateOrders">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/></svg>
+        Generate Report</button></div>
+    </div>
+
+    <div class="report-view" id="reportView">
+      <div class="report-toolbar">
+        <button class="btn-back" id="btnBackToSelection">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          Back to selection
+        </button>
+      </div>
+      <table class="report-table">
+        <thead><tr><th>Raw Material</th><th>Required Qty</th><th>Current Stock</th><th>Shortfall</th></tr></thead>
+        <tbody id="reportTbody"></tbody>
+      </table>
+      <div class="report-empty" id="reportEmpty" style="display:none">No raw material requirements for this selection.</div>
+    </div>
+  </div>
+
+  <div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div><div>Generating report…</div></div>
+</div>
+
+<script>
+document.getElementById('profileTrigger').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('profileTrigger').classList.toggle('open');
+  document.getElementById('profileDropdown').classList.toggle('open');
+});
+document.addEventListener('click', () => {
+  document.getElementById('profileTrigger').classList.remove('open');
+  document.getElementById('profileDropdown').classList.remove('open');
+});
+document.querySelectorAll('.nav-group-btn').forEach(btn => btn.addEventListener('click', () => {
+  const sub = document.getElementById('sub-' + btn.dataset.group);
+  sub.classList.toggle('open');
+  document.querySelector(`[data-chevron="${btn.dataset.group}"]`).style.transform = sub.classList.contains('open') ? '' : 'rotate(180deg)';
+}));
+
+// Explicit JS-driven navigation for real sidebar links (defensive: guarantees navigation
+// even in preview contexts that intercept plain <a> clicks). Placeholder "#" links stay inert.
+document.querySelectorAll('.nav-sub-link, .nav-leaf-link').forEach(link => {
+  const href = link.getAttribute('href');
+  if (href && href !== '#') {
+    link.addEventListener('click', e => { e.preventDefault(); window.location.href = href; });
+  }
+});
+let SEED = null;
+let activeTab = 'byProducts';
+let selectedProducts = {}; // productId -> qty
+let selectedOrders = new Set();
+let activeCats = new Set();
+let orderSearch = '';
+
+fetch('../seed-data/seed.json').then(r => r.json()).then(seed => { SEED = seed; init(); });
+
+function finishedGoodsWithBOM() {
+  return SEED.productCatalogue.filter(p => p.catalogueType === 'finishedGoods' && SEED.billOfMaterials[p._id]);
+}
+
+function init() {
+  renderProductSelect();
+  renderOrderCatFilter();
+  renderOrderSelect();
+  wire();
+  updateCounts();
+}
+
+function renderProductSelect() {
+  document.getElementById('productSelectList').innerHTML = finishedGoodsWithBOM().map(p => `
+    <div class="select-row" data-pid="${p._id}">
+      <input type="checkbox" class="prod-cb" data-pid="${p._id}" ${selectedProducts[p._id] !== undefined ? 'checked' : ''}>
+      <div class="name">${p.name}</div>
+      <div class="meta">${p.category}</div>
+      <input type="number" class="qty-input" data-pid="${p._id}" value="${selectedProducts[p._id] ?? 1}" min="1" style="${selectedProducts[p._id] !== undefined ? '' : 'visibility:hidden'}">
+    </div>`).join('');
+
+  document.querySelectorAll('.prod-cb').forEach(cb => cb.addEventListener('change', () => {
+    const pid = cb.dataset.pid;
+    const qtyInput = document.querySelector(`.qty-input[data-pid="${pid}"]`);
+    if (cb.checked) { selectedProducts[pid] = Number(qtyInput.value) || 1; qtyInput.style.visibility = 'visible'; }
+    else { delete selectedProducts[pid]; qtyInput.style.visibility = 'hidden'; }
+    updateCounts();
+  }));
+  document.querySelectorAll('#productSelectList .qty-input').forEach(inp => inp.addEventListener('input', () => {
+    if (selectedProducts[inp.dataset.pid] !== undefined) selectedProducts[inp.dataset.pid] = Number(inp.value) || 1;
+  }));
+}
+
+function renderOrderCatFilter() {
+  const cats = [...new Set(SEED.productCatalogue.map(p => p.category))];
+  document.getElementById('catFilterMenu').innerHTML = cats.map(c => `<label><input type="checkbox" value="${c}" class="cat-cb"> ${c}</label>`).join('');
+  document.querySelectorAll('.cat-cb').forEach(cb => cb.addEventListener('change', () => {
+    if (cb.checked) activeCats.add(cb.value); else activeCats.delete(cb.value);
+    document.getElementById('catFilterCount').textContent = activeCats.size ? `(${activeCats.size})` : '';
+    renderOrderSelect();
+  }));
+}
+
+function orderMatchesCategoryFilter(order) {
+  if (!activeCats.size) return true;
+  return order.item_list.some(item => {
+    const p = SEED.productCatalogue.find(x => x.articleNumber === item.articleNumber);
+    return p && activeCats.has(p.category);
+  });
+}
+
+function renderOrderSelect() {
+  const orders = SEED.purchaseOrders.filter(o => {
+    if (orderSearch) {
+      const seller = SEED.sellers.find(s => s._id === o.supplier_id);
+      const blob = (o.order_number + ' ' + seller.name).toLowerCase();
+      if (!blob.includes(orderSearch.toLowerCase())) return false;
+    }
+    return orderMatchesCategoryFilter(o);
+  });
+  document.getElementById('orderSelectList').innerHTML = orders.map(o => {
+    const seller = SEED.sellers.find(s => s._id === o.supplier_id);
+    return `
+    <div class="select-row" data-oid="${o._id}">
+      <input type="checkbox" class="order-cb" data-oid="${o._id}" ${selectedOrders.has(o._id) ? 'checked' : ''}>
+      <div class="name">${o.order_number}</div>
+      <div class="meta">${seller.name} · ${o.item_list.length} items</div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('.order-cb').forEach(cb => cb.addEventListener('change', () => {
+    if (cb.checked) selectedOrders.add(cb.dataset.oid); else selectedOrders.delete(cb.dataset.oid);
+    updateCounts();
+  }));
+}
+
+function updateCounts() {
+  document.getElementById('countProducts').textContent = Object.keys(selectedProducts).length;
+  document.getElementById('countOrders').textContent = selectedOrders.size;
+}
+
+function wire() {
+  document.getElementById('closeBtn').addEventListener('click', () => window.location.href = 'screen-02.html');
+  document.getElementById('backdrop').addEventListener('click', () => window.location.href = 'screen-02.html');
+
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('panelByProducts').classList.toggle('active', activeTab === 'byProducts');
+    document.getElementById('panelByOrders').classList.toggle('active', activeTab === 'byOrders');
+  }));
+
+  document.getElementById('orderSearch').addEventListener('input', e => {
+    orderSearch = e.target.value;
+    document.getElementById('orderSearchClear').classList.toggle('show', !!orderSearch);
+    renderOrderSelect();
+  });
+  document.getElementById('orderSearchClear').addEventListener('click', () => {
+    orderSearch = ''; document.getElementById('orderSearch').value = '';
+    document.getElementById('orderSearchClear').classList.remove('show');
+    renderOrderSelect();
+  });
+  document.getElementById('catFilterBtn').addEventListener('click', e => { e.stopPropagation(); document.getElementById('catFilterMenu').classList.toggle('open'); });
+  document.addEventListener('click', e => { if (!e.target.closest('.cat-filter-wrap')) document.getElementById('catFilterMenu').classList.remove('open'); });
+
+  document.getElementById('btnGenerateProducts').addEventListener('click', () => generateReport('byProducts'));
+  document.getElementById('btnGenerateOrders').addEventListener('click', () => generateReport('byOrders'));
+  document.getElementById('btnBackToSelection').addEventListener('click', () => {
+    document.getElementById('reportView').classList.remove('show');
+    document.querySelector('.tabs').style.display = 'flex';
+    document.getElementById(activeTab === 'byProducts' ? 'panelByProducts' : 'panelByOrders').classList.add('active');
+    document.getElementById('rmTitle').textContent = 'Raw Material Requirement Calculator';
+  });
+}
+
+function requirementsFromProducts(productQtyMap) {
+  const totals = {};
+  Object.entries(productQtyMap).forEach(([pid, qty]) => {
+    const bom = SEED.billOfMaterials[pid] || [];
+    bom.forEach(entry => { totals[entry.rawMaterialProductId] = (totals[entry.rawMaterialProductId] || 0) + entry.qtyPerUnit * qty; });
+  });
+  return totals;
+}
+
+function requirementsFromOrders(orderIds) {
+  const productQtyMap = {};
+  orderIds.forEach(oid => {
+    const order = SEED.purchaseOrders.find(o => o._id === oid);
+    order.item_list.forEach(item => {
+      const p = SEED.productCatalogue.find(x => x.articleNumber === item.articleNumber);
+      if (p && SEED.billOfMaterials[p._id]) productQtyMap[p._id] = (productQtyMap[p._id] || 0) + item.qty;
+    });
+  });
+  return requirementsFromProducts(productQtyMap);
+}
+
+function generateReport(mode) {
+  document.getElementById('loadingOverlay').classList.add('show');
+  setTimeout(() => {
+    const totals = mode === 'byProducts' ? requirementsFromProducts(selectedProducts) : requirementsFromOrders([...selectedOrders]);
+    renderReport(totals);
+    document.getElementById('loadingOverlay').classList.remove('show');
+    document.querySelector('.tabs').style.display = 'none';
+    document.getElementById('panelByProducts').classList.remove('active');
+    document.getElementById('panelByOrders').classList.remove('active');
+    document.getElementById('reportView').classList.add('show');
+    document.getElementById('rmTitle').textContent = 'Raw Material Requirement Report';
+  }, 700);
+}
+
+function renderReport(totals) {
+  const rows = Object.entries(totals).map(([pid, requiredQty]) => {
+    const p = SEED.productCatalogue.find(x => x._id === pid);
+    const shortfall = Math.max(requiredQty - p.stock, 0);
+    return { p, requiredQty, shortfall };
+  });
+  document.getElementById('reportEmpty').style.display = rows.length ? 'none' : 'block';
+  document.getElementById('reportTbody').innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.p.name} <span style="color:var(--gray-400)">(${r.p.articleNumber})</span></td>
+      <td>${r.requiredQty} ${r.p.unit}</td>
+      <td>${r.p.stock} ${r.p.unit}</td>
+      <td class="shortfall ${r.shortfall > 0 ? 'nonzero' : 'zero'}">${r.shortfall > 0 ? r.shortfall + ' ' + r.p.unit : '—'}</td>
+    </tr>`).join('');
+}
+</script>
+</body>
+</html>

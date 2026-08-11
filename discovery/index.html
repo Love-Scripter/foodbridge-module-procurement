@@ -1,0 +1,76 @@
+<!doctype html>
+<!--
+  DISCOVERY WIRING — Foodbridge Module Procurement
+  ---------------------------------------------------------
+  This file is the WIRING only — the hub + transition map. It holds NO screen
+  content; screens live in screens/. The transition map below is the proto-FSM
+  that SSOT-1 (state-machine) and SSOT-5 (workflow) are later derived from.
+  Rules:
+  - HTML/CSS/vanilla JS only. No frameworks, no build step, no real API calls.
+  - Screens are standalone-openable and link to each other; this hub is the entry.
+  - Use seed-data/seed.json for any data.
+  - Disposable. When a version is accepted, snapshot the whole folder
+    (screens/ + index.html + seed-data) into versions/vN/.
+  - Nothing here is imported by development/. It only informs the SSOTs.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foodbridge Module Procurement — Discovery (wiring)</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 2rem; max-width: 720px; }
+    h1 { font-size: 1.25rem; }
+    h2 { font-size: 1rem; margin-top: 1.5rem; }
+    .note { color: #666; font-size: 0.85rem; }
+    a { color: #06c; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    th, td { border: 1px solid #ddd; padding: 0.4rem 0.6rem; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>Foodbridge Module Procurement — Discovery Prototype (wiring hub)</h1>
+  <p class="note">Iteration goal: describe in one sentence what user problem this iteration is testing.</p>
+
+  <h2>Screens</h2>
+  <ul>
+    <li><a href="screens/screen-01.html">Screen 01</a> — entry screen (placeholder, unrelated to the pixel-replica below)</li>
+    <li><a href="screens/screen-02.html">Screen 02</a> — Sourcing Orders (main page) — pixel-by-pixel replica of <code>SourcingOrder.jsx</code>, Phase 1 of 7 (see <a href="instructions/addendum-002-sourcing-order-pixel-replica-phase-1.md">addendum-002</a>)</li>
+    <li><a href="screens/screen-03.html">Screen 03</a> — Purchase Forecast detail drawer — Phase 2 of 7 (see <a href="instructions/addendum-003-purchase-forecast-drawer-phase-2.md">addendum-003</a>)</li>
+    <li><a href="screens/screen-04.html">Screen 04</a> — CreateOrderDrawer — Phase 3 of 7 (see <a href="instructions/addendum-004-create-order-drawer-phase-3.md">addendum-004</a>)</li>
+    <li><a href="screens/screen-05.html">Screen 05</a> — UpdateAuditDrawer — Phase 4 of 7 (see <a href="instructions/addendum-005-update-audit-drawer-phase-4.md">addendum-005</a>)</li>
+    <li><a href="screens/screen-06.html">Screen 06</a> — UpdatePaymentDrawer — Phase 5 of 7 (see <a href="instructions/addendum-006-update-payment-drawer-phase-5.md">addendum-006</a>)</li>
+    <li><a href="screens/screen-07.html">Screen 07</a> — RawMaterialReportDrawer — Phase 6 of 7 (see <a href="instructions/addendum-007-raw-material-report-drawer-phase-6.md">addendum-007</a>)</li>
+    <li><a href="screens/screen-08.html">Screen 08</a> — legacy SourcingOrderDrawer (edit) — Phase 7 of 7, FINAL (see <a href="instructions/addendum-008-legacy-sourcing-order-drawer-phase-7.md">addendum-008</a>)</li>
+    <li><a href="screens/screen-09.html">Screen 09</a> — Supplier Management — new module (see <a href="instructions/addendum-017-supplier-management-module.md">addendum-017</a>)</li>
+  </ul>
+  <p><a href="screens/screen-02.html"><strong>▶ Start the flow →</strong></a></p>
+
+  <h2>Transition map (→ SSOT-1 state-machine / SSOT-5 workflow)</h2>
+  <table>
+    <thead><tr><th>From screen / state</th><th>Event</th><th>To</th></tr></thead>
+    <tbody>
+      <tr><td>Screen 01</td><td>&lt;primary action&gt;</td><td>&lt;next screen / state&gt;</td></tr>
+      <tr><td>Screen 02 (Sourcing Orders)</td><td>Click "Create Purchase Order"</td><td>Screen 04 (CreateOrderDrawer) — Phase 3</td></tr>
+      <tr><td>Screen 02 (Sourcing Orders)</td><td>Click "View Forecast Details"</td><td>Screen 03 (Purchase Forecast drawer) — Phase 2</td></tr>
+      <tr><td>Screen 02 (Sourcing Orders)</td><td>Row action → "Edit order"</td><td>Screen 08 (legacy SourcingOrderDrawer) — Phase 7</td></tr>
+      <tr><td>Screen 03 (Purchase Forecast drawer)</td><td>Close (X) / backdrop click</td><td>Screen 02 (Sourcing Orders)</td></tr>
+      <tr><td>Screen 03 (Purchase Forecast drawer)</td><td>Click "Add to Purchase (N)"</td><td>Screen 04 (CreateOrderDrawer) — Phase 3</td></tr>
+      <tr><td>Screen 04 (CreateOrderDrawer)</td><td>Close (X) / backdrop click / gate Cancel</td><td>Screen 02 (Sourcing Orders)</td></tr>
+      <tr><td>Screen 04 (CreateOrderDrawer)</td><td>"Create Purchase Order" → Confirm & Create</td><td>Screen 02 (Sourcing Orders)</td></tr>
+      <tr><td>Screen 02 (Sourcing Orders)</td><td>Row status change</td><td>Screen 05 (UpdateAuditDrawer) — Phase 4</td></tr>
+      <tr><td>Screen 05 (UpdateAuditDrawer)</td><td>Close / Cancel / Confirm & Update Status</td><td>Screen 02 (Sourcing Orders)</td></tr>
+      <tr><td>Screen 02 (Sourcing Orders)</td><td>Row payment action</td><td>Screen 06 (UpdatePaymentDrawer) — Phase 5</td></tr>
+      <tr><td>Screen 06 (UpdatePaymentDrawer)</td><td>Close / Cancel / Record Payment → Done</td><td>Screen 02 (Sourcing Orders)</td></tr>
+      <tr><td>Screen 07 (RawMaterialReportDrawer)</td><td>Close (X) / backdrop click</td><td>Screen 02 (Sourcing Orders)</td></tr>
+      <tr><td>Screen 08 (legacy SourcingOrderDrawer)</td><td>Close / Cancel / Place-or-Update Purchase Order</td><td>Screen 02 (Sourcing Orders)</td></tr>
+      <tr><td>Any screen</td><td>Sidebar → "Supplier Management"</td><td>Screen 09 (Supplier Management)</td></tr>
+      <tr><td>Screen 09 (Supplier Management)</td><td>"+ Add Supplier" / row edit</td><td>In-page Add/Edit Supplier drawer</td></tr>
+      <tr><td>Screen 09 (Supplier Management)</td><td>Sidebar → "Purchase Orders"</td><td>Screen 02 (Sourcing Orders)</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Fill this table as you add screens — it is the flow the FSM/workflow SSOTs derive from.
+  Data for every screen comes from <a href="seed-data/seed.json">seed-data/seed.json</a>.</p>
+</body>
+</html>

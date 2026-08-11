@@ -1,0 +1,459 @@
+<!doctype html>
+<!--
+  DISCOVERY SCREEN — Foodbridge Module Procurement — "Screen 06: Update Payment Drawer"
+  Standalone-openable: open this file directly to review the screen in isolation.
+  Also reachable from Screen 02's payment-related row action.
+
+  Pixel-by-pixel replica (Phase 5 of 7 — see addendum-006) of:
+    storefront-frontend/src/components/drawer/UpdatePaymentDrawer.jsx (743 lines)
+  wrapped in the shared MainDrawer.jsx chrome. Example order: PO-1039 (Dairy Direct Ltd.,
+  external supplier, total ₹65,200, ₹20,000 already paid) — see ../seed-data/seed.json.
+
+  Outgoing transitions:
+    - Close (X) button / backdrop click → screen-02.html
+    - "Record Payment" (valid form) → Payment Confirmed receipt state → Done → screen-02.html
+
+  Rules: HTML/CSS/vanilla JS only. No frameworks, no build step, no real API calls.
+  Use ../seed-data/seed.json for data. Disposable — informs the SSOTs, not imported by development/.
+
+  Fidelity note: the source's 3rd header title ("Record Offline Payment") is approximated as
+  shown when "Cash" is the selected payment method — its exact trigger condition wasn't
+  captured during the source exploration pass (see addendum-006 outcome).
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Foodbridge Module Procurement — Screen 06: Update Payment Drawer</title>
+<style>
+  :root {
+    color-scheme: light;
+    --green-50: #f0fdf4;
+    --green-100: #dcfce7;
+    --green-200: #bbf7d0;
+    --green-400: #4ade80;
+    --green-500: #22c55e;
+    --green-600: #16a34a;
+    --green-700: #15803d;
+    --purple-100: #f3e8ff;
+    --purple-700: #7e22ce;
+    --red-50: #fef2f2;
+    --gray-800: #1f2937;
+    --emerald-50: #ecfdf5; --emerald-100: #d1fae5; --emerald-500: #10b981; --emerald-600: #059669; --emerald-700: #047857;
+    --gray-50: #f9fafb; --gray-100: #f3f4f6; --gray-200: #e5e7eb; --gray-300: #d1d5db; --gray-400: #9ca3af;
+    --gray-500: #6b7280; --gray-600: #4b5563; --gray-700: #374151; --gray-900: #111827;
+    --rose-500: #f43f5e; --rose-600: #e11d48;
+    --red-100: #fee2e2; --red-500: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; color: var(--gray-900); font-size: 13.5px; background: var(--gray-200); }
+  button, input, select { font: inherit; color: inherit; }
+
+  /* ============ App shell — sidebar + header (see addendum-009) ============ */
+  .app-shell { display: flex; min-height: 100vh; }
+  .app-sidebar {
+    width: 256px; flex-shrink: 0; background: #fff; border-right: 1px solid var(--gray-200);
+    box-shadow: 0 1px 2px rgba(0,0,0,.04); position: fixed; top: 0; left: 0; bottom: 0; z-index: 5;
+    overflow-y: auto; scrollbar-width: none; transition: transform .25s ease;
+  }
+  .app-sidebar::-webkit-scrollbar { display: none; }
+
+  .sidebar-inner { padding: 0 12px 16px; display: flex; flex-direction: column; height: 100%; }
+  .brand-row { height: 56px; display: flex; align-items: center; border-bottom: 1px solid var(--gray-200); margin-bottom: 12px; flex-shrink: 0; }
+  .brand-link { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 6px; text-decoration: none; color: inherit; width: 100%; }
+  .brand-bag { width: 28px; height: 28px; flex-shrink: 0; color: var(--emerald-500); }
+  .brand-name { font-size: 13.5px; font-weight: 700; color: var(--gray-800); }
+
+  .nav-scroll { flex: 1; overflow-y: auto; scrollbar-width: none; }
+  .nav-scroll::-webkit-scrollbar { display: none; }
+  .nav-list { list-style: none; margin: 8px 0 0; padding: 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
+
+  .nav-leaf-link, .nav-group-btn {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px;
+    border: none; background: none; font-size: 13.5px; color: var(--gray-600); cursor: pointer; text-align: left; text-decoration: none;
+  }
+  .nav-leaf-link:hover, .nav-group-btn:hover { background: var(--gray-100); }
+  .nav-leaf-link.active, .nav-group-btn.active { background: var(--green-50); color: var(--green-700); }
+  .nav-icon { width: 20px; height: 20px; flex-shrink: 0; }
+  .nav-group-btn { justify-content: space-between; }
+  .nav-group-btn .ngb-left { display: flex; align-items: center; }
+  .nav-group-btn .ngb-label { margin-left: 16px; }
+  .nav-group-chevron { width: 16px; height: 16px; flex-shrink: 0; color: var(--gray-400); }
+
+  .nav-sub { list-style: none; margin: 4px 0 0 32px; padding: 0; display: none; flex-direction: column; gap: 4px; }
+  .nav-sub.open { display: flex; }
+  .nav-sub-link { display: flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; color: var(--gray-600); text-decoration: none; }
+  .nav-sub-link:hover { background: var(--gray-100); }
+  .nav-sub-link.active { background: var(--green-100); color: var(--green-700); font-weight: 600; }
+  .nav-sub-link svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+  .nav-bottom { flex-shrink: 0; padding-top: 12px; border-top: 1px solid var(--gray-200); display: flex; flex-direction: column; gap: 8px; }
+  .nav-bottom .qr-icon { color: var(--green-600); }
+
+  .main-col { flex: 1; min-width: 0; margin-left: 256px; }
+
+  .app-header { position: sticky; top: 0; z-index: 6; height: 56px; background: #fff; border-bottom: 1px solid var(--gray-200); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .app-header-row { height: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
+  @media (min-width: 640px) { .app-header-row { padding: 0 24px; } }
+  .header-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .hamburger-btn { border: none; background: none; padding: 8px; border-radius: 8px; cursor: pointer; color: var(--gray-600); display: flex; }
+  .hamburger-btn:hover { background: var(--gray-100); }
+  .page-title { font-size: 15px; font-weight: 600; color: var(--gray-700); letter-spacing: -0.01em; margin: 0; }
+
+  .header-right { position: relative; }
+  .profile-trigger { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+  .profile-trigger:hover { background: var(--gray-50); }
+  .avatar-wrap { position: relative; }
+  .avatar-circle { width: 40px; height: 40px; border-radius: 999px; background: linear-gradient(135deg, var(--green-500), var(--emerald-600));
+    color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.15); box-sizing: border-box;
+    border: 2px solid var(--green-200); }
+  .status-dot { position: absolute; bottom: -1px; right: -1px; width: 12px; height: 12px; border-radius: 999px; background: var(--green-400); border: 2px solid #fff; }
+  .profile-text { display: flex; flex-direction: column; }
+  .profile-text .pname { font-size: 13px; font-weight: 700; color: var(--gray-800); }
+  .profile-text .prole { font-size: 11px; font-weight: 600; color: var(--green-600); }
+  .profile-chevron { width: 15px; height: 15px; color: var(--gray-400); transition: transform .15s; }
+  .profile-trigger.open .profile-chevron { transform: rotate(180deg); }
+
+  .profile-dropdown { display: none; position: absolute; right: 0; top: calc(100% + 8px); width: 224px; background: #fff; border: 1px solid var(--gray-200);
+    border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.15); overflow: hidden; z-index: 7; }
+  .profile-dropdown.open { display: block; }
+  .pd-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; font-size: 12.5px; font-weight: 600; color: var(--gray-700);
+    cursor: pointer; border: none; background: none; width: 100%; text-align: left; text-decoration: none; box-sizing: border-box; }
+  .pd-row:hover { background: var(--green-50); color: var(--green-700); }
+  .pd-row.danger { color: var(--red-600, #dc2626); }
+  .pd-row.danger:hover { background: var(--red-50); }
+  .pd-divider { border-top: 1px solid var(--gray-200); }
+  .preview-badge { font-size: 9.5px; font-weight: 700; background: var(--purple-100); color: var(--purple-700); padding: 1px 7px; border-radius: 999px; }
+
+  .page-behind { max-width: 1280px; margin: 0 auto; padding: 24px; }
+  .page-behind .ph-toolbar { height: 56px; background: #fff; border: 1px solid var(--gray-200); border-radius: 12px; margin-bottom: 20px; }
+  .page-behind .ph-row { height: 64px; background: #fff; border: 1px solid var(--gray-200); border-radius: 10px; margin-bottom: 10px; }
+
+  .backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 10; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 100%; background: #fff; z-index: 11; display: flex; flex-direction: column; box-shadow: -8px 0 30px rgba(0,0,0,.15); }
+  @media (min-width: 576px) { .drawer { width: 82%; max-width: 560px; } }
+
+  .close-btn { position: absolute; top: 1rem; right: 1rem; z-index: 20; width: 40px; height: 40px; border-radius: 999px; background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15); border: none; color: var(--red-500); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .close-btn:hover { background: var(--red-100); }
+
+  .pd-header { flex-shrink: 0; padding: 20px 24px; border-bottom: 1px solid var(--gray-200); display: flex; align-items: center; gap: 12px; }
+  .pd-header .icon { width: 40px; height: 40px; border-radius: 10px; background: var(--emerald-100); color: var(--emerald-700); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .pd-header h2 { margin: 0; font-size: 16px; }
+  .pd-header .confirmed-badge { display: inline-flex; align-items: center; gap: 4px; background: var(--emerald-100); color: var(--emerald-700); font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
+
+  .pd-body { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+  .confirmed-banner { background: var(--emerald-50); border: 1px solid var(--emerald-100); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px; color: var(--emerald-700); font-weight: 600; font-size: 13px; }
+
+  .summary-card { border: 1px solid var(--gray-200); border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; }
+  .summary-card .sc-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--gray-500); margin-bottom: 10px; }
+  .info-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; }
+  .info-row .lbl { color: var(--gray-500); }
+  .info-row .val { font-weight: 600; }
+  .info-row.total .val { font-size: 14px; }
+  .info-row.remaining { border-top: 1px dashed var(--gray-200); margin-top: 4px; padding-top: 10px; }
+  .info-row.remaining .val { color: var(--rose-600); }
+
+  .form-field { margin-bottom: 14px; }
+  .form-field label { display: block; font-size: 11.5px; font-weight: 700; color: var(--gray-600); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .02em; }
+  .amount-input-wrap { position: relative; }
+  .amount-input-wrap span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gray-500); font-weight: 600; }
+  .amount-input-wrap input { width: 100%; height: 42px; border: 1px solid var(--gray-300); border-radius: 8px; padding: 0 12px 0 28px; font-size: 14px; }
+  .form-field select, .form-field input[type=text] { width: 100%; height: 40px; border: 1px solid var(--gray-300); border-radius: 8px; padding: 0 12px; font-size: 13px; }
+  .field-error { display: none; align-items: center; gap: 5px; color: var(--rose-600); font-size: 11.5px; margin-top: 5px; }
+  .field-error.show { display: flex; }
+  .form-field.has-error input, .form-field.has-error select { border-color: var(--rose-500); }
+
+  .receipt-card { text-align: center; padding: 10px 0 6px; }
+  .receipt-card .check-icon { width: 56px; height: 56px; border-radius: 999px; background: var(--emerald-100); color: var(--emerald-700);
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; }
+  .receipt-card h3 { margin: 0 0 4px; font-size: 15px; }
+  .receipt-card .amt { font-size: 22px; font-weight: 800; color: var(--emerald-700); margin: 6px 0 16px; }
+  .receipt-table { text-align: left; border: 1px solid var(--gray-200); border-radius: 10px; padding: 12px 16px; }
+
+  .pd-footer { flex-shrink: 0; border-top: 1px solid var(--gray-200); padding: 14px 24px; display: flex; justify-content: flex-end; gap: 10px; }
+  .pd-footer button { padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .pd-footer .cancel { border: 1px solid var(--gray-300); background: #fff; }
+  .pd-footer .primary { border: none; background: var(--emerald-600); color: #fff; }
+  .pd-footer .primary:hover { background: var(--emerald-700); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="app-sidebar" id="appSidebar">
+    <div class="sidebar-inner">
+      <div class="brand-row">
+        <a class="brand-link" href="#">
+          <svg class="brand-bag" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 7V6a6 6 0 0 1 12 0v1h2a1 1 0 0 1 1 1l-1.2 12a2 2 0 0 1-2 1.8H6.2a2 2 0 0 1-2-1.8L3 8a1 1 0 0 1 1-1h2Zm2 0h8V6a4 4 0 0 0-8 0v1Z"/></svg>
+          <span class="brand-name">QA store</span>
+        </a>
+      </div>
+      <div class="nav-scroll">
+        <ul class="nav-list">
+          <li>
+            <button type="button" class="nav-group-btn" data-group="production">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg><span class="ngb-label">Production</span></span>
+              <svg class="nav-group-chevron" data-chevron="production" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-production">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Batch Management</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Semifinished Products</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Configure Recipe</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn" data-group="inventory">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span class="ngb-label">Inventory</span></span>
+              <svg class="nav-group-chevron" data-chevron="inventory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-inventory">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Finished Goods Inventory</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Raw Material Inventory</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn" data-group="audit">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span class="ngb-label">Stock Audit Settlement</span></span>
+              <svg class="nav-group-chevron" data-chevron="audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-audit">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Stock Audits</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Settlement Approvals</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn active" data-group="procurement">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span class="ngb-label">Procurement</span></span>
+              <svg class="nav-group-chevron" data-chevron="procurement" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-procurement">
+              <li><a class="nav-sub-link" href="screen-09.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Supplier Management</a></li>
+              <li><a class="nav-sub-link active" href="screen-02.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Purchase Orders</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn" data-group="finance">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg><span class="ngb-label">Finance</span></span>
+              <svg class="nav-group-chevron" data-chevron="finance" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-finance">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Customer Receivables</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Supplier Payables</a></li>
+            </ul>
+          </li>
+          <li><a class="nav-leaf-link" href="#"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Workforce Management</a></li>
+        </ul>
+      </div>
+      <div class="nav-bottom">
+        <a class="nav-leaf-link" href="#"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8c0 4.5-6 9-6 9s-6-4.5-6-9a6 6 0 0 1 12 0"/><circle cx="12" cy="8" r="2"/></svg>Route Delivery</a>
+        <button type="button" class="nav-leaf-link" id="btnStoreQr"><svg class="nav-icon qr-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h1v1h-1z"/><path d="M14 21h1v1h-1z"/><path d="M21 14v1"/><path d="M21 21h1"/></svg>Store QR Code</button>
+      </div>
+    </div>
+  </aside>
+  <div class="main-col">
+    <header class="app-header">
+      <div class="app-header-row">
+        <div class="header-left">
+          <button type="button" class="hamburger-btn" id="hamburgerBtn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h1 class="page-title">Purchase Orders</h1>
+        </div>
+        <div class="header-right">
+          <div class="profile-trigger" id="profileTrigger">
+            <div class="avatar-wrap">
+              <div class="avatar-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+              <span class="status-dot"></span>
+            </div>
+            <div class="profile-text"><span class="pname">Mahesh</span><span class="prole">Admin</span></div>
+            <svg class="profile-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <div class="profile-dropdown" id="profileDropdown">
+            <button type="button" class="pd-row">My Network <span class="preview-badge">Preview</span></button>
+            <button type="button" class="pd-row">Edit Profile</button>
+            <div class="pd-divider"></div>
+            <button type="button" class="pd-row danger">Log Out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="page-behind">
+      <div class="ph-toolbar"></div>
+      <div class="ph-row"></div>
+      <div class="ph-row"></div>
+      <div class="ph-row"></div>
+    </main>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="drawer">
+  <button class="close-btn" id="closeBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+
+  <div class="pd-header">
+    <div class="icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></div>
+    <div><h2 id="pdTitle">Record Supplier Payment</h2></div>
+  </div>
+
+  <div class="pd-body">
+    <div class="confirmed-banner" id="confirmedBanner" style="display:none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      Payment has been recorded for this order.
+    </div>
+
+    <div id="formView">
+      <div class="summary-card">
+        <div class="sc-title" id="summaryPoLabel">Order Details</div>
+        <div class="info-row"><span class="lbl">Purchase Order #</span><span class="val" id="poNumber">PO-1039</span></div>
+        <div class="info-row total"><span class="lbl">Order Total</span><span class="val" id="orderTotal">₹0</span></div>
+        <div class="info-row"><span class="lbl">Amount Paid So Far</span><span class="val" id="paidSoFar">₹0</span></div>
+        <div class="info-row remaining"><span class="lbl">Remaining</span><span class="val" id="remaining">₹0</span></div>
+      </div>
+
+      <div class="form-field">
+        <label>Amount Paid</label>
+        <div class="amount-input-wrap"><span>₹</span><input type="number" id="amountInput" placeholder="0"></div>
+      </div>
+      <div class="form-field">
+        <label>Payment Method Used</label>
+        <select id="methodSelect">
+          <option value="Cash">Cash</option>
+          <option value="Bank Transfer">Bank Transfer</option>
+          <option value="UPI">UPI</option>
+          <option value="Cheque">Cheque</option>
+          <option value="Card">Card</option>
+        </select>
+      </div>
+      <div class="form-field" id="refField">
+        <label>Reference / Transaction ID</label>
+        <input type="text" id="refInput" placeholder="e.g. UPI ref, cheque no., transaction ID">
+        <div class="field-error" id="refError"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Reference is required for this payment method.</div>
+      </div>
+    </div>
+
+    <div id="receiptView" style="display:none">
+      <div class="receipt-card">
+        <div class="check-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <h3>Payment Confirmed</h3>
+        <div class="amt" id="receiptAmount">₹0</div>
+        <div class="receipt-table">
+          <div class="info-row"><span class="lbl">Order #</span><span class="val" id="receiptOrder">PO-1039</span></div>
+          <div class="info-row"><span class="lbl">Method</span><span class="val" id="receiptMethod">—</span></div>
+          <div class="info-row"><span class="lbl">Reference</span><span class="val" id="receiptRef">—</span></div>
+          <div class="info-row"><span class="lbl">Date</span><span class="val" id="receiptDate">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pd-footer" id="formFooter">
+    <button class="cancel" id="btnCancel">Cancel</button>
+    <button class="primary" id="btnRecord">Record Payment</button>
+  </div>
+  <div class="pd-footer" id="receiptFooter" style="display:none">
+    <button class="primary" id="btnDone">Done</button>
+  </div>
+</div>
+
+<script>
+document.getElementById('profileTrigger').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('profileTrigger').classList.toggle('open');
+  document.getElementById('profileDropdown').classList.toggle('open');
+});
+document.addEventListener('click', () => {
+  document.getElementById('profileTrigger').classList.remove('open');
+  document.getElementById('profileDropdown').classList.remove('open');
+});
+document.querySelectorAll('.nav-group-btn').forEach(btn => btn.addEventListener('click', () => {
+  const sub = document.getElementById('sub-' + btn.dataset.group);
+  sub.classList.toggle('open');
+  document.querySelector(`[data-chevron="${btn.dataset.group}"]`).style.transform = sub.classList.contains('open') ? '' : 'rotate(180deg)';
+}));
+
+// Explicit JS-driven navigation for real sidebar links (defensive: guarantees navigation
+// even in preview contexts that intercept plain <a> clicks). Placeholder "#" links stay inert.
+document.querySelectorAll('.nav-sub-link, .nav-leaf-link').forEach(link => {
+  const href = link.getAttribute('href');
+  if (href && href !== '#') {
+    link.addEventListener('click', e => { e.preventDefault(); window.location.href = href; });
+  }
+});
+let SEED = null;
+const ORDER_ID = 'po-1039';
+
+fetch('../seed-data/seed.json').then(r => r.json()).then(seed => { SEED = seed; init(); });
+
+function order() { return SEED.purchaseOrders.find(o => o._id === ORDER_ID); }
+function remaining() { const o = order(); return o.total - (o.amountPaid || 0); }
+
+function init() {
+  const o = order();
+  document.getElementById('poNumber').textContent = o.order_number;
+  document.getElementById('orderTotal').textContent = '₹' + o.total.toLocaleString('en-IN');
+  document.getElementById('paidSoFar').textContent = '₹' + (o.amountPaid || 0).toLocaleString('en-IN');
+  document.getElementById('remaining').textContent = '₹' + remaining().toLocaleString('en-IN');
+  document.getElementById('amountInput').max = remaining();
+  document.getElementById('amountInput').value = remaining();
+  wire();
+  syncTitleForMethod();
+}
+
+function syncTitleForMethod() {
+  const method = document.getElementById('methodSelect').value;
+  document.getElementById('pdTitle').textContent = method === 'Cash' ? 'Record Offline Payment' : 'Record Supplier Payment';
+}
+
+function wire() {
+  document.getElementById('closeBtn').addEventListener('click', () => window.location.href = 'screen-02.html');
+  document.getElementById('backdrop').addEventListener('click', () => window.location.href = 'screen-02.html');
+  document.getElementById('btnCancel').addEventListener('click', () => window.location.href = 'screen-02.html');
+  document.getElementById('btnDone').addEventListener('click', () => window.location.href = 'screen-02.html');
+
+  document.getElementById('methodSelect').addEventListener('change', syncTitleForMethod);
+
+  document.getElementById('amountInput').addEventListener('input', e => {
+    const v = Number(e.target.value);
+    if (v > remaining()) e.target.value = remaining();
+  });
+
+  document.getElementById('btnRecord').addEventListener('click', () => {
+    const method = document.getElementById('methodSelect').value;
+    const ref = document.getElementById('refInput').value.trim();
+    const amount = Number(document.getElementById('amountInput').value) || 0;
+    const needsRef = method !== 'Cash';
+    const refField = document.getElementById('refField');
+    const refError = document.getElementById('refError');
+
+    if (needsRef && !ref) {
+      refField.classList.add('has-error');
+      refError.classList.add('show');
+      return;
+    }
+    refField.classList.remove('has-error');
+    refError.classList.remove('show');
+
+    if (amount <= 0) { document.getElementById('amountInput').focus(); return; }
+
+    const o = order();
+    o.amountPaid = (o.amountPaid || 0) + amount;
+
+    document.getElementById('confirmedBanner').style.display = 'flex';
+    document.getElementById('formView').style.display = 'none';
+    document.getElementById('receiptView').style.display = 'block';
+    document.getElementById('formFooter').style.display = 'none';
+    document.getElementById('receiptFooter').style.display = 'flex';
+    document.getElementById('pdTitle').innerHTML = 'Payment Confirmed <span class="confirmed-badge">✓ Confirmed</span>';
+
+    document.getElementById('receiptAmount').textContent = '₹' + amount.toLocaleString('en-IN');
+    document.getElementById('receiptOrder').textContent = o.order_number;
+    document.getElementById('receiptMethod').textContent = method;
+    document.getElementById('receiptRef').textContent = ref || '—';
+    document.getElementById('receiptDate').textContent = new Date(2026, 7, 11).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  });
+}
+</script>
+</body>
+</html>

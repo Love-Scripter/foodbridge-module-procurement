@@ -1,0 +1,570 @@
+<!doctype html>
+<!--
+  DISCOVERY SCREEN — Foodbridge Module Procurement — "Screen 05: Update Audit Drawer"
+  Standalone-openable: open this file directly to review the screen in isolation.
+  Also reachable from Screen 02's row status changes (drawerType === "updateInventory").
+
+  Pixel-by-pixel replica (Phase 4 of 7 — see addendum-005) of:
+    storefront-frontend/src/components/drawer/UpdateAuditDrawer.jsx (1,695 lines)
+  wrapped in the shared MainDrawer.jsx chrome. Example order used: PO-1039 (status
+  "inprogress"), being updated to "Shipping" — see ../seed-data/seed.json.
+
+  Outgoing transitions:
+    - Close (X) button (no unsaved input) → screen-02.html
+    - Close (X) button (unsaved input) → Discard Changes confirm → screen-02.html
+    - "Confirm & Update Status" (all rows reviewed) → success banner → screen-02.html
+
+  Rules: HTML/CSS/vanilla JS only. No frameworks, no build step, no real API calls.
+  Use ../seed-data/seed.json for data. Disposable — informs the SSOTs, not imported by development/.
+
+  Fidelity notes (see addendum-005 outcome for the full simplification list):
+    - DispatchQuantitySelectionModal / SourceAllocationModal weren't read in full during the
+      source exploration pass — approximated here as reasonable per-item forms, flagged.
+    - Breadcrumb collapse ("first/…/last-2 when >4 stages") implemented from the one-line
+      summary captured, not the source's exact algorithm.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Foodbridge Module Procurement — Screen 05: Update Audit Drawer</title>
+<style>
+  :root {
+    color-scheme: light;
+    --green-50: #f0fdf4;
+    --green-100: #dcfce7;
+    --green-200: #bbf7d0;
+    --green-400: #4ade80;
+    --green-500: #22c55e;
+    --green-600: #16a34a;
+    --green-700: #15803d;
+    --purple-100: #f3e8ff;
+    --purple-700: #7e22ce;
+    --red-50: #fef2f2;
+    --gray-800: #1f2937;
+    --emerald-50: #ecfdf5; --emerald-100: #d1fae5; --emerald-500: #10b981; --emerald-600: #059669; --emerald-700: #047857;
+    --green-600: #16a34a; --green-700: #15803d;
+    --slate-200: #e2e8f0;
+    --gray-50: #f9fafb; --gray-100: #f3f4f6; --gray-200: #e5e7eb; --gray-300: #d1d5db; --gray-400: #9ca3af;
+    --gray-500: #6b7280; --gray-600: #4b5563; --gray-700: #374151; --gray-900: #111827;
+    --amber-50: #fffbeb; --amber-100: #fef3c7; --amber-700: #b45309;
+    --rose-50: #fff1f2; --rose-100: #ffe4e6; --rose-600: #e11d48; --rose-700: #be123c;
+    --red-500: #ef4444; --red-100: #fee2e2;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; color: var(--gray-900); font-size: 13.5px; background: var(--gray-200); }
+  button, input, select { font: inherit; color: inherit; }
+
+  /* ============ App shell — sidebar + header (see addendum-009) ============ */
+  .app-shell { display: flex; min-height: 100vh; }
+  .app-sidebar {
+    width: 256px; flex-shrink: 0; background: #fff; border-right: 1px solid var(--gray-200);
+    box-shadow: 0 1px 2px rgba(0,0,0,.04); position: fixed; top: 0; left: 0; bottom: 0; z-index: 5;
+    overflow-y: auto; scrollbar-width: none; transition: transform .25s ease;
+  }
+  .app-sidebar::-webkit-scrollbar { display: none; }
+
+  .sidebar-inner { padding: 0 12px 16px; display: flex; flex-direction: column; height: 100%; }
+  .brand-row { height: 56px; display: flex; align-items: center; border-bottom: 1px solid var(--gray-200); margin-bottom: 12px; flex-shrink: 0; }
+  .brand-link { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 6px; text-decoration: none; color: inherit; width: 100%; }
+  .brand-bag { width: 28px; height: 28px; flex-shrink: 0; color: var(--emerald-500); }
+  .brand-name { font-size: 13.5px; font-weight: 700; color: var(--gray-800); }
+
+  .nav-scroll { flex: 1; overflow-y: auto; scrollbar-width: none; }
+  .nav-scroll::-webkit-scrollbar { display: none; }
+  .nav-list { list-style: none; margin: 8px 0 0; padding: 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
+
+  .nav-leaf-link, .nav-group-btn {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px;
+    border: none; background: none; font-size: 13.5px; color: var(--gray-600); cursor: pointer; text-align: left; text-decoration: none;
+  }
+  .nav-leaf-link:hover, .nav-group-btn:hover { background: var(--gray-100); }
+  .nav-leaf-link.active, .nav-group-btn.active { background: var(--green-50); color: var(--green-700); }
+  .nav-icon { width: 20px; height: 20px; flex-shrink: 0; }
+  .nav-group-btn { justify-content: space-between; }
+  .nav-group-btn .ngb-left { display: flex; align-items: center; }
+  .nav-group-btn .ngb-label { margin-left: 16px; }
+  .nav-group-chevron { width: 16px; height: 16px; flex-shrink: 0; color: var(--gray-400); }
+
+  .nav-sub { list-style: none; margin: 4px 0 0 32px; padding: 0; display: none; flex-direction: column; gap: 4px; }
+  .nav-sub.open { display: flex; }
+  .nav-sub-link { display: flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; color: var(--gray-600); text-decoration: none; }
+  .nav-sub-link:hover { background: var(--gray-100); }
+  .nav-sub-link.active { background: var(--green-100); color: var(--green-700); font-weight: 600; }
+  .nav-sub-link svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+  .nav-bottom { flex-shrink: 0; padding-top: 12px; border-top: 1px solid var(--gray-200); display: flex; flex-direction: column; gap: 8px; }
+  .nav-bottom .qr-icon { color: var(--green-600); }
+
+  .main-col { flex: 1; min-width: 0; margin-left: 256px; }
+
+  .app-header { position: sticky; top: 0; z-index: 6; height: 56px; background: #fff; border-bottom: 1px solid var(--gray-200); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .app-header-row { height: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
+  @media (min-width: 640px) { .app-header-row { padding: 0 24px; } }
+  .header-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .hamburger-btn { border: none; background: none; padding: 8px; border-radius: 8px; cursor: pointer; color: var(--gray-600); display: flex; }
+  .hamburger-btn:hover { background: var(--gray-100); }
+  .page-title { font-size: 15px; font-weight: 600; color: var(--gray-700); letter-spacing: -0.01em; margin: 0; }
+
+  .header-right { position: relative; }
+  .profile-trigger { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+  .profile-trigger:hover { background: var(--gray-50); }
+  .avatar-wrap { position: relative; }
+  .avatar-circle { width: 40px; height: 40px; border-radius: 999px; background: linear-gradient(135deg, var(--green-500), var(--emerald-600));
+    color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.15); box-sizing: border-box;
+    border: 2px solid var(--green-200); }
+  .status-dot { position: absolute; bottom: -1px; right: -1px; width: 12px; height: 12px; border-radius: 999px; background: var(--green-400); border: 2px solid #fff; }
+  .profile-text { display: flex; flex-direction: column; }
+  .profile-text .pname { font-size: 13px; font-weight: 700; color: var(--gray-800); }
+  .profile-text .prole { font-size: 11px; font-weight: 600; color: var(--green-600); }
+  .profile-chevron { width: 15px; height: 15px; color: var(--gray-400); transition: transform .15s; }
+  .profile-trigger.open .profile-chevron { transform: rotate(180deg); }
+
+  .profile-dropdown { display: none; position: absolute; right: 0; top: calc(100% + 8px); width: 224px; background: #fff; border: 1px solid var(--gray-200);
+    border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.15); overflow: hidden; z-index: 7; }
+  .profile-dropdown.open { display: block; }
+  .pd-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; font-size: 12.5px; font-weight: 600; color: var(--gray-700);
+    cursor: pointer; border: none; background: none; width: 100%; text-align: left; text-decoration: none; box-sizing: border-box; }
+  .pd-row:hover { background: var(--green-50); color: var(--green-700); }
+  .pd-row.danger { color: var(--red-600, #dc2626); }
+  .pd-row.danger:hover { background: var(--red-50); }
+  .pd-divider { border-top: 1px solid var(--gray-200); }
+  .preview-badge { font-size: 9.5px; font-weight: 700; background: var(--purple-100); color: var(--purple-700); padding: 1px 7px; border-radius: 999px; }
+
+  .page-behind { max-width: 1280px; margin: 0 auto; padding: 24px; }
+  .page-behind .ph-toolbar { height: 56px; background: #fff; border: 1px solid var(--gray-200); border-radius: 12px; margin-bottom: 20px; }
+  .page-behind .ph-row { height: 64px; background: #fff; border: 1px solid var(--gray-200); border-radius: 10px; margin-bottom: 10px; }
+
+  .backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 10; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 100%; background: #fff; z-index: 11; display: flex; flex-direction: column; box-shadow: -8px 0 30px rgba(0,0,0,.15); }
+  @media (min-width: 576px) { .drawer { width: 82%; max-width: 1100px; } }
+
+  .close-btn { position: absolute; top: 1rem; right: 1rem; z-index: 20; width: 40px; height: 40px; border-radius: 999px; background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15); border: none; color: var(--red-500); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .close-btn:hover { background: var(--red-100); }
+
+  .au-header { flex-shrink: 0; padding: 20px 24px; border-bottom: 1px solid var(--gray-200); }
+  .au-header h2 { margin: 0; font-size: 17px; }
+  .au-header .sub { font-size: 12.5px; color: var(--gray-500); margin-top: 4px; }
+
+  .breadcrumb { flex-shrink: 0; background: var(--gray-50); padding: 14px 24px; display: flex; align-items: center; overflow-x: auto; }
+  .bc-stage { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .bc-circle { width: 26px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .bc-circle.done { background: var(--emerald-600); color: #fff; }
+  .bc-circle.current { background: #fff; border: 2px solid var(--emerald-600); color: var(--emerald-600); }
+  .bc-circle.pending { background: #fff; border: 2px solid var(--gray-300); color: var(--gray-400); }
+  .bc-label { font-size: 11.5px; font-weight: 600; color: var(--gray-500); white-space: nowrap; }
+  .bc-label.current { color: var(--emerald-700); }
+  .bc-connector { width: 28px; height: 2px; background: var(--gray-300); margin: 0 6px; flex-shrink: 0; }
+  .bc-connector.done { background: var(--emerald-600); }
+  .bc-ellipsis { color: var(--gray-400); font-weight: 700; margin: 0 4px; flex-shrink: 0; }
+
+  .au-body { flex: 1; overflow-y: auto; padding: 18px 24px; }
+  .toolbar-actions { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar-actions button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid var(--gray-300); background: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .toolbar-actions button:hover { background: var(--gray-50); }
+
+  .verif-card { border: 1px solid var(--gray-200); border-radius: 10px; overflow: hidden; }
+  table.verif-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .verif-table thead tr { background: var(--gray-50); }
+  .verif-table th { text-align: left; padding: 9px 12px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--gray-500); letter-spacing: .03em; }
+  .verif-table td { padding: 10px 12px; border-top: 1px solid var(--gray-100); vertical-align: middle; }
+  .prod-cell { display: flex; align-items: center; gap: 10px; }
+  .prod-cell .img { width: 34px; height: 34px; border-radius: 8px; background: var(--gray-100); display: flex; align-items: center; justify-content: center; color: var(--gray-400); flex-shrink: 0; }
+  .prod-cell .name { font-weight: 600; }
+  .prod-cell .art { font-size: 11px; color: var(--gray-500); }
+  input.input-qty { width: 70px; height: 32px; border: 1px solid var(--gray-300); border-radius: 6px; padding: 0 8px; text-align: center; font-size: 12.5px; }
+  .status-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .status-pill.pending { background: var(--gray-100); color: var(--gray-500); }
+  .status-pill.verified { background: var(--emerald-100); color: var(--emerald-700); }
+  .status-pill.short { background: var(--amber-100); color: var(--amber-700); }
+  .status-pill.excess { background: var(--rose-100); color: var(--rose-700); }
+  .allocated-tag { font-size: 10px; color: var(--emerald-700); margin-top: 3px; }
+
+  .au-footer { flex-shrink: 0; border-top: 1px solid var(--gray-200); background: #fff; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .progress-text { font-size: 12px; color: var(--gray-500); }
+  .progress-text strong { color: var(--gray-900); }
+  .au-footer .btns { display: flex; gap: 10px; }
+  .au-footer button.cancel { border: 1px solid var(--gray-300); background: #fff; border-radius: 8px; padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .au-footer button.confirm { border: none; background: var(--green-600); color: #fff; border-radius: 8px; padding: 10px 18px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .au-footer button.confirm:disabled { background: var(--gray-300); cursor: not-allowed; }
+  .au-footer button.confirm:not(:disabled):hover { background: var(--green-700); }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 50; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal-backdrop.open { display: flex; }
+  .modal-card { background: #fff; border-radius: 14px; width: 100%; max-width: 460px; box-shadow: 0 20px 60px rgba(0,0,0,.25); overflow: hidden; }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--gray-200); display: flex; align-items: center; justify-content: space-between; }
+  .modal-head h3 { margin: 0; font-size: 15px; }
+  .modal-head button { border: none; background: none; cursor: pointer; color: var(--gray-400); }
+  .modal-body { padding: 18px 20px; max-height: 60vh; overflow-y: auto; }
+  .modal-foot { padding: 14px 20px; border-top: 1px solid var(--gray-200); display: flex; gap: 10px; justify-content: flex-end; }
+  .modal-foot button { padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .modal-foot .cancel { border: 1px solid var(--gray-300); background: #fff; }
+  .modal-foot .primary { border: none; background: var(--emerald-600); color: #fff; }
+  .modal-foot .danger { border: none; background: var(--rose-600); color: #fff; }
+
+  .dq-row, .sa-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--gray-100); font-size: 12.5px; gap: 10px; }
+  .dq-row .pname, .sa-row .pname { font-weight: 600; flex: 1; }
+  .dq-row input { width: 70px; height: 32px; border: 1px solid var(--gray-300); border-radius: 6px; text-align: center; }
+  .sa-row select { height: 32px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 12px; }
+
+  .success-banner { display: none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 60; background: var(--emerald-600); color: #fff;
+    padding: 12px 22px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.2); font-size: 13.5px; font-weight: 600; align-items: center; gap: 8px; }
+  .success-banner.show { display: flex; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="app-sidebar" id="appSidebar">
+    <div class="sidebar-inner">
+      <div class="brand-row">
+        <a class="brand-link" href="#">
+          <svg class="brand-bag" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 7V6a6 6 0 0 1 12 0v1h2a1 1 0 0 1 1 1l-1.2 12a2 2 0 0 1-2 1.8H6.2a2 2 0 0 1-2-1.8L3 8a1 1 0 0 1 1-1h2Zm2 0h8V6a4 4 0 0 0-8 0v1Z"/></svg>
+          <span class="brand-name">QA store</span>
+        </a>
+      </div>
+      <div class="nav-scroll">
+        <ul class="nav-list">
+          <li>
+            <button type="button" class="nav-group-btn" data-group="production">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg><span class="ngb-label">Production</span></span>
+              <svg class="nav-group-chevron" data-chevron="production" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-production">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Batch Management</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Semifinished Products</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Configure Recipe</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn" data-group="inventory">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span class="ngb-label">Inventory</span></span>
+              <svg class="nav-group-chevron" data-chevron="inventory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-inventory">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Finished Goods Inventory</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Raw Material Inventory</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn" data-group="audit">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span class="ngb-label">Stock Audit Settlement</span></span>
+              <svg class="nav-group-chevron" data-chevron="audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-audit">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Stock Audits</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Settlement Approvals</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn active" data-group="procurement">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span class="ngb-label">Procurement</span></span>
+              <svg class="nav-group-chevron" data-chevron="procurement" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-procurement">
+              <li><a class="nav-sub-link" href="screen-09.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Supplier Management</a></li>
+              <li><a class="nav-sub-link active" href="screen-02.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Purchase Orders</a></li>
+            </ul>
+          </li>
+          <li>
+            <button type="button" class="nav-group-btn" data-group="finance">
+              <span class="ngb-left"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg><span class="ngb-label">Finance</span></span>
+              <svg class="nav-group-chevron" data-chevron="finance" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <ul class="nav-sub open" id="sub-finance">
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Customer Receivables</a></li>
+              <li><a class="nav-sub-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>Supplier Payables</a></li>
+            </ul>
+          </li>
+          <li><a class="nav-leaf-link" href="#"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Workforce Management</a></li>
+        </ul>
+      </div>
+      <div class="nav-bottom">
+        <a class="nav-leaf-link" href="#"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8c0 4.5-6 9-6 9s-6-4.5-6-9a6 6 0 0 1 12 0"/><circle cx="12" cy="8" r="2"/></svg>Route Delivery</a>
+        <button type="button" class="nav-leaf-link" id="btnStoreQr"><svg class="nav-icon qr-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h1v1h-1z"/><path d="M14 21h1v1h-1z"/><path d="M21 14v1"/><path d="M21 21h1"/></svg>Store QR Code</button>
+      </div>
+    </div>
+  </aside>
+  <div class="main-col">
+    <header class="app-header">
+      <div class="app-header-row">
+        <div class="header-left">
+          <button type="button" class="hamburger-btn" id="hamburgerBtn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h1 class="page-title">Purchase Orders</h1>
+        </div>
+        <div class="header-right">
+          <div class="profile-trigger" id="profileTrigger">
+            <div class="avatar-wrap">
+              <div class="avatar-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+              <span class="status-dot"></span>
+            </div>
+            <div class="profile-text"><span class="pname">Mahesh</span><span class="prole">Admin</span></div>
+            <svg class="profile-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <div class="profile-dropdown" id="profileDropdown">
+            <button type="button" class="pd-row">My Network <span class="preview-badge">Preview</span></button>
+            <button type="button" class="pd-row">Edit Profile</button>
+            <div class="pd-divider"></div>
+            <button type="button" class="pd-row danger">Log Out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="page-behind">
+      <div class="ph-toolbar"></div>
+      <div class="ph-row"></div>
+      <div class="ph-row"></div>
+      <div class="ph-row"></div>
+    </main>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="drawer">
+  <button class="close-btn" id="closeBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+
+  <div class="au-header">
+    <h2 id="auTitle">Shipping</h2>
+    <div class="sub" id="auSubtitle">Purchase Order #PO-1039 • Updating to: Shipping</div>
+  </div>
+
+  <div class="breadcrumb" id="breadcrumb"></div>
+
+  <div class="au-body">
+    <div class="toolbar-actions">
+      <button type="button" id="btnDispatchQty">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+        Select Dispatch Quantities
+      </button>
+      <button type="button" id="btnAllocateSource">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        Allocate Source Location
+      </button>
+    </div>
+
+    <div class="verif-card">
+      <table class="verif-table">
+        <thead><tr><th>Product</th><th>Expected</th><th>Input</th><th>Status</th><th>Unit Price</th><th>Total Value</th></tr></thead>
+        <tbody id="verifTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="au-footer">
+    <div class="progress-text"><strong id="progressCount">0</strong> of <span id="progressTotal">0</span> items reviewed</div>
+    <div class="btns">
+      <button class="cancel" id="btnCancel">Cancel</button>
+      <button class="confirm" id="btnConfirm" disabled>Confirm & Update Status</button>
+    </div>
+  </div>
+</div>
+
+<!-- Dispatch Quantity Selection modal -->
+<div class="modal-backdrop" id="dispatchModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>Select Dispatch Quantities</h3><button data-close="dispatchModal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body" id="dispatchBody"></div>
+    <div class="modal-foot"><button class="cancel" data-close="dispatchModal">Cancel</button><button class="primary" id="btnApplyDispatch">Apply to Input Column</button></div>
+  </div>
+</div>
+
+<!-- Source Allocation modal -->
+<div class="modal-backdrop" id="allocateModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>Allocate Source Location</h3><button data-close="allocateModal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body" id="allocateBody"></div>
+    <div class="modal-foot"><button class="cancel" data-close="allocateModal">Cancel</button><button class="primary" id="btnApplyAllocate">Save Allocation</button></div>
+  </div>
+</div>
+
+<!-- Discard Changes modal -->
+<div class="modal-backdrop" id="discardModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>Discard changes?</h3><button data-close="discardModal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body">You've entered input quantities that haven't been saved. Leaving now will discard them.</div>
+    <div class="modal-foot"><button class="cancel" data-close="discardModal">Keep Editing</button><button class="danger" id="btnConfirmDiscard">Discard & Close</button></div>
+  </div>
+</div>
+
+<div class="success-banner" id="successBanner">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+  Status updated to Shipping — returning to Sourcing Orders…
+</div>
+
+<script>
+document.getElementById('profileTrigger').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('profileTrigger').classList.toggle('open');
+  document.getElementById('profileDropdown').classList.toggle('open');
+});
+document.addEventListener('click', () => {
+  document.getElementById('profileTrigger').classList.remove('open');
+  document.getElementById('profileDropdown').classList.remove('open');
+});
+document.querySelectorAll('.nav-group-btn').forEach(btn => btn.addEventListener('click', () => {
+  const sub = document.getElementById('sub-' + btn.dataset.group);
+  sub.classList.toggle('open');
+  document.querySelector(`[data-chevron="${btn.dataset.group}"]`).style.transform = sub.classList.contains('open') ? '' : 'rotate(180deg)';
+}));
+
+// Explicit JS-driven navigation for real sidebar links (defensive: guarantees navigation
+// even in preview contexts that intercept plain <a> clicks). Placeholder "#" links stay inert.
+document.querySelectorAll('.nav-sub-link, .nav-leaf-link').forEach(link => {
+  const href = link.getAttribute('href');
+  if (href && href !== '#') {
+    link.addEventListener('click', e => { e.preventDefault(); window.location.href = href; });
+  }
+});
+let SEED = null;
+const ORDER_ID = 'po-1039';
+const NEW_STATUS = 'Shipping';
+const STAGES = ['Pending', 'Confirmed', 'Shipping', 'Partial Delivered', 'Delivered'];
+const CURRENT_STAGE_INDEX = 2; // updating TO "Shipping"
+let inputs = {};       // itemId -> qty
+let allocations = {};  // itemId -> location
+
+fetch('../seed-data/seed.json').then(r => r.json()).then(seed => { SEED = seed; init(); });
+window.addEventListener('pageshow', e => { if (e.persisted) document.getElementById('successBanner')?.classList.remove('show'); });
+
+function order() { return SEED.purchaseOrders.find(o => o._id === ORDER_ID); }
+
+function init() {
+  document.getElementById('successBanner').classList.remove('show');
+  renderBreadcrumb();
+  renderTable();
+  wire();
+  updateProgress();
+}
+
+function renderBreadcrumb() {
+  const wrap = document.getElementById('breadcrumb');
+  const collapse = STAGES.length > 4;
+  let indices = STAGES.map((_, i) => i);
+  if (collapse) {
+    const keep = new Set([0, STAGES.length - 2, STAGES.length - 1, CURRENT_STAGE_INDEX]);
+    indices = [...keep].sort((a, b) => a - b);
+  }
+  let html = '';
+  indices.forEach((idx, pos) => {
+    if (pos > 0 && indices[pos] - indices[pos - 1] > 1) {
+      html += `<span class="bc-ellipsis">…</span>`;
+    } else if (pos > 0) {
+      const prevDone = indices[pos - 1] < CURRENT_STAGE_INDEX;
+      html += `<span class="bc-connector ${prevDone ? 'done' : ''}"></span>`;
+    }
+    const state = idx < CURRENT_STAGE_INDEX ? 'done' : idx === CURRENT_STAGE_INDEX ? 'current' : 'pending';
+    html += `
+      <div class="bc-stage">
+        <div class="bc-circle ${state}">${state === 'done' ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : idx + 1}</div>
+        <span class="bc-label ${state === 'current' ? 'current' : ''}">${STAGES[idx]}</span>
+      </div>`;
+  });
+  wrap.innerHTML = html;
+}
+
+function rowStatus(item) {
+  const v = inputs[item._id];
+  if (v === undefined || v === '' || v === null) return 'pending';
+  if (Number(v) === item.qty) return 'verified';
+  if (Number(v) < item.qty) return 'short';
+  return 'excess';
+}
+function statusLabel(s) { return { pending: 'Pending', verified: 'Verified', short: 'Short', excess: 'Excess' }[s]; }
+
+function renderTable() {
+  const o = order();
+  document.getElementById('auSubtitle').textContent = `Purchase Order #${o.order_number} • Updating to: ${NEW_STATUS}`;
+  const totalUnits = o.item_list.reduce((a, i) => a + i.qty, 0);
+  const avgUnitPrice = Math.round(o.total / totalUnits);
+
+  document.getElementById('verifTbody').innerHTML = o.item_list.map(item => {
+    const status = rowStatus(item);
+    const unitPrice = avgUnitPrice;
+    return `
+    <tr data-item="${item._id}">
+      <td>
+        <div class="prod-cell">
+          <div class="img"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/></svg></div>
+          <div><div class="name">${item.name}</div><div class="art">${item.articleNumber}</div>
+          ${allocations[item._id] ? `<div class="allocated-tag">📍 ${allocations[item._id]}</div>` : ''}</div>
+        </div>
+      </td>
+      <td>${item.qty} ${item.orderingUnit}</td>
+      <td><input type="number" class="input-qty" data-item="${item._id}" value="${inputs[item._id] ?? ''}" placeholder="0"></td>
+      <td><span class="status-pill ${status}">${statusLabel(status)}</span></td>
+      <td>₹${unitPrice}</td>
+      <td>₹${unitPrice * (Number(inputs[item._id]) || item.qty)}</td>
+    </tr>`;
+  }).join('');
+
+  document.querySelectorAll('.input-qty').forEach(inp => inp.addEventListener('input', () => {
+    inputs[inp.dataset.item] = inp.value;
+    renderTable();
+    updateProgress();
+  }));
+}
+
+function updateProgress() {
+  const o = order();
+  const reviewed = o.item_list.filter(i => inputs[i._id] !== undefined && inputs[i._id] !== '').length;
+  document.getElementById('progressCount').textContent = reviewed;
+  document.getElementById('progressTotal').textContent = o.item_list.length;
+  document.getElementById('btnConfirm').disabled = reviewed < o.item_list.length;
+}
+
+function hasUnsavedInput() { return Object.values(inputs).some(v => v !== undefined && v !== ''); }
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function wire() {
+  document.getElementById('closeBtn').addEventListener('click', attemptClose);
+  document.getElementById('backdrop').addEventListener('click', attemptClose);
+  document.getElementById('btnCancel').addEventListener('click', attemptClose);
+  document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
+  document.getElementById('btnConfirmDiscard').addEventListener('click', () => window.location.href = 'screen-02.html');
+
+  document.getElementById('btnDispatchQty').addEventListener('click', () => {
+    const o = order();
+    document.getElementById('dispatchBody').innerHTML = o.item_list.map(item => `
+      <div class="dq-row"><span class="pname">${item.name}</span><span style="color:var(--gray-500)">of ${item.qty} ${item.orderingUnit}</span>
+        <input type="number" class="dq-input" data-item="${item._id}" value="${item.qty}"></div>`).join('');
+    openModal('dispatchModal');
+  });
+  document.getElementById('btnApplyDispatch').addEventListener('click', () => {
+    document.querySelectorAll('.dq-input').forEach(inp => { inputs[inp.dataset.item] = inp.value; });
+    closeModal('dispatchModal'); renderTable(); updateProgress();
+  });
+
+  document.getElementById('btnAllocateSource').addEventListener('click', () => {
+    const o = order();
+    document.getElementById('allocateBody').innerHTML = o.item_list.map(item => `
+      <div class="sa-row"><span class="pname">${item.name}</span>
+        <select class="sa-select" data-item="${item._id}">
+          <option value="">Choose location…</option>
+          ${SEED.warehouseLocations.map(l => `<option value="${l}" ${allocations[item._id] === l ? 'selected' : ''}>${l}</option>`).join('')}
+        </select></div>`).join('');
+    openModal('allocateModal');
+  });
+  document.getElementById('btnApplyAllocate').addEventListener('click', () => {
+    document.querySelectorAll('.sa-select').forEach(sel => { if (sel.value) allocations[sel.dataset.item] = sel.value; });
+    closeModal('allocateModal'); renderTable();
+  });
+
+  document.getElementById('btnConfirm').addEventListener('click', () => {
+    const banner = document.getElementById('successBanner');
+    banner.classList.add('show');
+    setTimeout(() => { banner.classList.remove('show'); window.location.replace('screen-02.html'); }, 2000);
+  });
+}
+
+function attemptClose() {
+  if (hasUnsavedInput()) openModal('discardModal');
+  else window.location.href = 'screen-02.html';
+}
+</script>
+</body>
+</html>
